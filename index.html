@@ -1,0 +1,1127 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>구상선수 깊이별 저항 분석</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #edf2f7;
+    color: #1e293b;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+.panel {
+    background: white;
+    padding: 24px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px #00000010;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+}
+
+.controls, .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #2563eb;
+}
+
+.result {
+    background: #f1f5f9;
+    padding: 18px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.result strong {
+    display: block;
+    font-size: 25px;
+    margin-top: 10px;
+}
+
+button {
+    padding: 12px 20px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+.note {
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.8;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>구상선수 깊이에 따른 선박 저항 분석</h1>
+<p>Bulbous Bow Resistance Simulation</p>
+
+<div class="panel">
+    <canvas id="ship" width="1000" height="420"></canvas>
+</div>
+
+<div class="panel">
+    <h2>실험 변수</h2>
+
+    <div class="controls">
+
+        <div>
+            구상선수 깊이:
+            <b id="depthText"></b>
+            <input id="depth" type="range"
+                min="1.5" max="8" step="0.1" value="3">
+        </div>
+
+        <div>
+            선박 속도:
+            <b id="speedText"></b>
+            <input id="speed" type="range"
+                min="5" max="25" step="0.5" value="15">
+        </div>
+
+        <div>
+            구상선수 기준 진폭비:
+            <b id="ratioText"></b>
+            <input id="ratio" type="range"
+                min="0.5" max="2" step="0.05" value="1.5">
+        </div>
+
+        <div>
+            파동 위상차:
+            <b id="phaseText"></b>
+            <input id="phase" type="range"
+                min="0" max="360" step="5" value="180">
+        </div>
+
+        <div>
+            구상선수 직경:
+            <b id="diameterText"></b>
+            <input id="diameter" type="range"
+                min="1" max="2.8" step="0.1" value="2">
+        </div>
+
+        <div>
+            기준 형상저항계수:
+            <b id="cdText"></b>
+            <input id="cd" type="range"
+                min="0.05" max="0.5" step="0.01" value="0.15">
+        </div>
+
+        <div>
+            깊이별 형상저항 변화 민감도:
+            <b id="alphaText"></b>
+            <input id="alpha" type="range"
+                min="0" max="2" step="0.05" value="0.5">
+        </div>
+
+        <div>
+            형상저항 최소 가정 깊이:
+            <b id="refDepthText"></b>
+            <input id="refDepth" type="range"
+                min="1.5" max="8" step="0.1" value="4">
+        </div>
+
+        <div>
+            기준 조파저항계수:
+            <b id="cwText"></b>
+            <input id="cw" type="range"
+                min="0.0005" max="0.005"
+                step="0.0001" value="0.0015">
+        </div>
+
+    </div>
+</div>
+
+<div class="panel">
+    <h2>실시간 분석 결과</h2>
+
+    <div class="results">
+
+        <div class="result">
+            프루드수
+            <strong id="froude"></strong>
+        </div>
+
+        <div class="result">
+            조파저항
+            <strong id="waveR" style="color:#2563eb"></strong>
+        </div>
+
+        <div class="result">
+            구상선수 형상저항
+            <strong id="formR" style="color:#ea580c"></strong>
+        </div>
+
+        <div class="result">
+            합산 저항
+            <strong id="totalR" style="color:#059669"></strong>
+        </div>
+
+        <div class="result">
+            합산 저항 최소 깊이
+            <strong id="optimal"></strong>
+        </div>
+
+        <div class="result">
+            형상저항계수
+            <strong id="actualCd"></strong>
+        </div>
+
+    </div>
+</div>
+
+<div class="panel">
+    <h2>선수파와 구상선수파의 간섭</h2>
+    <canvas id="waveCanvas" width="1000" height="300"></canvas>
+</div>
+
+<div class="panel">
+    <h2>1. 깊이에 따른 조파저항</h2>
+    <canvas id="waveGraph" width="1000" height="350"></canvas>
+</div>
+
+<div class="panel">
+    <h2>2. 깊이에 따른 구상선수 형상저항</h2>
+    <canvas id="formGraph" width="1000" height="350"></canvas>
+</div>
+
+<div class="panel">
+    <h2>3. 조파저항과 형상저항 종합 비교</h2>
+    <canvas id="totalGraph" width="1000" height="390"></canvas>
+</div>
+
+<div class="panel">
+    <button onclick="saveCSV()">CSV 데이터 저장</button>
+    <button onclick="reset()">초기화</button>
+    <button onclick="paused = !paused">재생 / 정지</button>
+</div>
+
+<div class="panel note">
+    <b>시뮬레이션 조건 및 한계</b><br>
+    선박 길이: 150m<br>
+    선박 흘수: 10m<br>
+    기준 침수표면적: 4000m²<br>
+    해수 밀도: 1025kg/m³<br>
+    중력가속도: 9.81m/s²<br><br>
+
+    형상저항의 깊이별 변화는 가상의 이차함수로 설정하였다.
+    실제 형상저항은 압력 분포, 유동 박리, 레이놀즈수,
+    선체와 구상선수의 상호작용 등에 영향을 받는다.<br>
+
+    합산 저항은 조파저항과 구상선수 형상저항만을
+    더한 값이며, 선박의 전저항을 의미하지 않는다.<br>
+
+    본 모델은 CFD 해석이나 수조 실험을 대체할 수 없다.
+</div>
+
+</div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+const g = 9.81;
+const rho = 1025;
+const L = 150;
+const T = 10;
+const S = 4000;
+
+let time = 0;
+let paused = false;
+
+// =====================================
+// 실험 변수
+// =====================================
+
+function settings() {
+    return {
+        d: Number($("depth").value),
+        v: Number($("speed").value),
+        ratio: Number($("ratio").value),
+        phase: Number($("phase").value),
+        D: Number($("diameter").value),
+        Cd0: Number($("cd").value),
+        alpha: Number($("alpha").value),
+        refDepth: Number($("refDepth").value),
+        Cw0: Number($("cw").value)
+    };
+}
+
+// =====================================
+// 물리 계산
+// =====================================
+
+function calculate(d, s) {
+
+    const V = s.v * 0.514444;
+
+    // 프루드수
+    const Fn = V / Math.sqrt(g * L);
+
+    // 심해파 근사 파수
+    const k = g / (V * V);
+
+    // 선수파 진폭
+    const As = 1;
+
+    // 구상선수파 진폭
+    const Ab = s.ratio * Math.exp(-k * d);
+
+    const phi = s.phase * Math.PI / 180;
+
+    // 파동 간섭
+    const amplitudeSquared = Math.max(
+        0,
+        As * As + Ab * Ab
+        + 2 * As * Ab * Math.cos(phi)
+    );
+
+    // 동압
+    const q = 0.5 * rho * V * V;
+
+    // 구상선수 미적용 기준 조파저항
+    const Rw0 = q * S * s.Cw0;
+
+    // 구상선수 적용 조파저항
+    const Rw = Rw0 * amplitudeSquared;
+
+    // 구상선수 정면 투영면적
+    const A = Math.PI * s.D * s.D / 4;
+
+    // 가정된 깊이별 형상저항계수
+    // 실제 실험으로 검증된 관계식이 아님
+    const Cd = s.Cd0 * (
+        1 + s.alpha
+        * Math.pow((d - s.refDepth) / T, 2)
+    );
+
+    // 구상선수 형상저항
+    const Rform = q * Cd * A;
+
+    // 두 저항의 합
+    const Rsum = Rw + Rform;
+
+    return {
+        V,
+        Fn,
+        k,
+        As,
+        Ab,
+        phi,
+        Cd,
+        A,
+        Rw0,
+        Rw,
+        Rform,
+        Rsum,
+        amplitude: Math.sqrt(amplitudeSquared),
+        relativeWave: amplitudeSquared * 100
+    };
+}
+
+// =====================================
+// 최소 저항 깊이 탐색
+// =====================================
+
+function findOptimal(s, key = "Rsum") {
+
+    let bestDepth = 1.5;
+    let bestResistance = Infinity;
+
+    for (let i = 0; i <= 650; i++) {
+
+        const d = 1.5 + i * 0.01;
+        const result = calculate(d, s);
+
+        if (result[key] < bestResistance) {
+            bestResistance = result[key];
+            bestDepth = d;
+        }
+    }
+
+    return {
+        depth: bestDepth,
+        resistance: bestResistance
+    };
+}
+
+// =====================================
+// 선박 및 구상선수 형상
+// =====================================
+
+function drawShip(s, result) {
+
+    const ctx = $("ship").getContext("2d");
+
+    ctx.clearRect(0, 0, 1000, 420);
+
+    const wl = 180;
+    const scale = 16;
+
+    const by = wl + s.d * scale;
+    const br = s.D * scale / 2;
+
+    // 배경
+
+    ctx.fillStyle = "#e0f2fe";
+    ctx.fillRect(0, 0, 1000, wl);
+
+    const sea = ctx.createLinearGradient(0, wl, 0, 420);
+
+    sea.addColorStop(0, "#b7e3fa");
+    sea.addColorStop(1, "#397da5");
+
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, wl, 1000, 420 - wl);
+
+    // 수중 깊이 눈금
+
+    for (let d = 0; d <= 10; d += 2) {
+
+        const y = wl + d * scale;
+
+        ctx.strokeStyle = "#ffffff70";
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1000, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#164e63";
+        ctx.font = "13px Arial";
+        ctx.fillText(d + "m", 12, y + 14);
+    }
+
+    // 선체와 구상선수의 연속적인 외곽선
+
+    function hull() {
+
+        ctx.beginPath();
+
+        // 갑판과 선수 상단
+        ctx.moveTo(80, 105);
+        ctx.lineTo(650, 105);
+        ctx.quadraticCurveTo(720, 100, 780, 83);
+        ctx.lineTo(810, 83);
+
+        // 선수 수면 위 형상
+        ctx.bezierCurveTo(
+            815, 115,
+            795, 155,
+            780, wl
+        );
+
+        // 선수와 구상선수 연결부
+        ctx.bezierCurveTo(
+            770, wl + (by - wl) * 0.3,
+            745, by - br,
+            785, by - br
+        );
+
+        // 구상선수 상부
+        ctx.bezierCurveTo(
+            815, by - br * 1.1,
+            850, by - br,
+            867, by - br * 0.5
+        );
+
+        // 둥근 구상선수 전면
+        ctx.bezierCurveTo(
+            889, by - br * 0.2,
+            889, by + br * 0.3,
+            867, by + br * 0.65
+        );
+
+        // 구상선수 하부
+        ctx.bezierCurveTo(
+            840, by + br,
+            790, by + br,
+            750, by + br
+        );
+
+        // 선저 연결부
+        ctx.bezierCurveTo(
+            725, by + br,
+            710, 335,
+            650, 340
+        );
+
+        ctx.lineTo(170, 340);
+
+        // 선미
+        ctx.bezierCurveTo(
+            100, 340,
+            80, 250,
+            80, 105
+        );
+
+        ctx.closePath();
+    }
+
+    ctx.save();
+
+    hull();
+    ctx.clip();
+
+    ctx.fillStyle = "#34465b";
+    ctx.fillRect(0, 0, 1000, wl);
+
+    const hullColor =
+        ctx.createLinearGradient(0, wl, 0, 340);
+
+    hullColor.addColorStop(0, "#b55240");
+    hullColor.addColorStop(1, "#702d26");
+
+    ctx.fillStyle = hullColor;
+    ctx.fillRect(0, wl, 1000, 240);
+
+    // 구상선수 곡면의 입체감
+
+    const highlight = ctx.createRadialGradient(
+        830, by - br * 0.5, 2,
+        830, by, 65
+    );
+
+    highlight.addColorStop(0, "#f6b19499");
+    highlight.addColorStop(1, "#f6b19400");
+
+    ctx.fillStyle = highlight;
+    ctx.fillRect(740, by - 40, 160, 80);
+
+    // 흘수선
+    ctx.fillStyle = "#182530";
+    ctx.fillRect(0, wl - 4, 1000, 8);
+
+    ctx.restore();
+
+    hull();
+
+    ctx.strokeStyle = "#263747";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 선교
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(130, 48, 110, 57);
+    ctx.fillRect(150, 23, 70, 25);
+
+    ctx.fillStyle = "#36566f";
+
+    for (let i = 0; i < 6; i++) {
+        ctx.fillRect(140 + i * 15, 57, 10, 12);
+    }
+
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(175, 5, 25, 18);
+
+    // 갑판 구조물
+
+    ctx.fillStyle = "#64748b";
+
+    for (let i = 0; i < 5; i++) {
+        ctx.fillRect(280 + i * 70, 85, 60, 20);
+    }
+
+    // 기준 수면
+
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = "#0369a1";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(0, wl);
+    ctx.lineTo(1000, wl);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    // 선수파
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+
+    for (let x = 780; x <= 1000; x++) {
+
+        const distance = x - 780;
+
+        const y = wl
+            - 12 * result.amplitude
+            * Math.sin(distance * 0.045 - time * 2);
+
+        if (x === 780) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+
+    ctx.stroke();
+
+    // 구상선수 중심
+
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(830, by, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 깊이 표시선
+
+    ctx.strokeStyle = "#123b59";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(920, wl);
+    ctx.lineTo(920, by);
+    ctx.stroke();
+
+    function arrow(x, y, direction) {
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 5, y + direction * 8);
+        ctx.lineTo(x + 5, y + direction * 8);
+        ctx.closePath();
+
+        ctx.fillStyle = "#123b59";
+        ctx.fill();
+    }
+
+    arrow(920, wl, 1);
+    arrow(920, by, -1);
+
+    ctx.fillStyle = "#123b59";
+    ctx.font = "bold 15px Arial";
+
+    ctx.fillText(
+        s.d.toFixed(1) + "m",
+        930,
+        (wl + by) / 2
+    );
+
+    // 구상선수 중심선
+
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "white";
+
+    ctx.beginPath();
+    ctx.moveTo(780, by);
+    ctx.lineTo(915, by);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    // 구상선수 설명선
+
+    ctx.beginPath();
+    ctx.moveTo(830, by + br / 2);
+    ctx.lineTo(860, 365);
+    ctx.lineTo(980, 365);
+    ctx.stroke();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("구상선수", 860, 386);
+
+    ctx.font = "13px Arial";
+    ctx.fillText("Bulbous Bow", 860, 405);
+
+    ctx.fillStyle = "#203047";
+    ctx.font = "bold 15px Arial";
+    ctx.fillText("선박 진행 방향 →", 780, 30);
+
+    ctx.font = "13px Arial";
+    ctx.fillText("선체 측면 개념도", 20, 25);
+}
+
+// =====================================
+// 파동 간섭 그래프
+// =====================================
+
+function drawWaves(result) {
+
+    const ctx = $("waveCanvas").getContext("2d");
+
+    ctx.clearRect(0, 0, 1000, 300);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, 1000, 300);
+
+    const center = 135;
+    const scale = 100 / Math.max(2, 1 + result.Ab);
+
+    for (let y = 35; y <= 235; y += 25) {
+
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(40, y);
+        ctx.lineTo(980, y);
+        ctx.stroke();
+    }
+
+    function line(color, fn, width) {
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+
+        for (let x = 40; x <= 980; x++) {
+
+            const distance = (x - 40) / 6;
+
+            const angle =
+                result.k * distance - time * 2;
+
+            const y = center - scale * fn(angle);
+
+            if (x === 40) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+
+        ctx.stroke();
+    }
+
+    line("#2563eb", a => Math.sin(a), 2);
+
+    line(
+        "#ea580c",
+        a => result.Ab * Math.sin(a + result.phi),
+        2
+    );
+
+    line(
+        "#059669",
+        a => Math.sin(a)
+            + result.Ab * Math.sin(a + result.phi),
+        3
+    );
+
+    ctx.font = "bold 15px Arial";
+
+    ctx.fillStyle = "#2563eb";
+    ctx.fillText("━ 선수파", 80, 280);
+
+    ctx.fillStyle = "#ea580c";
+    ctx.fillText("━ 구상선수파", 350, 280);
+
+    ctx.fillStyle = "#059669";
+    ctx.fillText("━ 합성파", 700, 280);
+}
+
+// =====================================
+// 공통 저항 그래프 함수
+// =====================================
+
+function drawResistanceGraph(id, s, series) {
+
+    const canvas = $(id);
+    const ctx = canvas.getContext("2d");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    ctx.clearRect(0, 0, W, H);
+
+    const left = 85;
+    const right = W - 35;
+    const top = 30;
+    const bottom = H - 95;
+
+    let maxValue = 0;
+
+    for (let i = 0; i <= 650; i++) {
+
+        const d = 1.5 + i * 0.01;
+        const result = calculate(d, s);
+
+        series.forEach(item => {
+
+            maxValue = Math.max(
+                maxValue,
+                result[item.key] / 1000
+            );
+        });
+    }
+
+    const roughStep = Math.max(maxValue / 5, 0.01);
+    const magnitude =
+        Math.pow(10, Math.floor(Math.log10(roughStep)));
+
+    const step = Math.ceil(
+        roughStep / magnitude
+    ) * magnitude;
+
+    maxValue = step * 5;
+
+    const X = d =>
+        left + (d - 1.5) / 6.5 * (right - left);
+
+    const Y = r =>
+        bottom - r / maxValue * (bottom - top);
+
+    // 격자 및 Y축
+
+    ctx.font = "13px Arial";
+
+    for (let i = 0; i <= 5; i++) {
+
+        const value = step * i;
+        const y = Y(value);
+
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#475569";
+
+        ctx.fillText(
+            Number(value.toFixed(3)) + " kN",
+            12,
+            y + 4
+        );
+    }
+
+    // X축
+
+    for (let d = 1.5; d <= 8; d += 0.5) {
+
+        ctx.fillStyle = "#475569";
+
+        ctx.fillText(
+            d.toFixed(1),
+            X(d) - 10,
+            bottom + 22
+        );
+    }
+
+    // 그래프 곡선
+
+    series.forEach(item => {
+
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+
+        for (let i = 0; i <= 650; i++) {
+
+            const d = 1.5 + i * 0.01;
+
+            const value =
+                calculate(d, s)[item.key] / 1000;
+
+            if (i === 0) {
+                ctx.moveTo(X(d), Y(value));
+            } else {
+                ctx.lineTo(X(d), Y(value));
+            }
+        }
+
+        ctx.stroke();
+
+        // 현재 깊이의 저항값
+
+        const current =
+            calculate(s.d, s)[item.key] / 1000;
+
+        ctx.fillStyle = item.color;
+        ctx.beginPath();
+
+        ctx.arc(
+            X(s.d),
+            Y(current),
+            5, 0, Math.PI * 2
+        );
+
+        ctx.fill();
+    });
+
+    // 현재 깊이 표시선
+
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(X(s.d), top);
+    ctx.lineTo(X(s.d), bottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    // 최소 저항 지점
+
+    const target = series[series.length - 1];
+    const best = findOptimal(s, target.key);
+
+    ctx.fillStyle = target.color;
+    ctx.beginPath();
+
+    ctx.arc(
+        X(best.depth),
+        Y(best.resistance / 1000),
+        7, 0, Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.fillStyle = "#203047";
+    ctx.font = "bold 14px Arial";
+
+    ctx.fillText("저항 (kN)", left, 18);
+
+    ctx.fillText(
+        "구상선수 중심 깊이 (m)",
+        W / 2 - 90,
+        bottom + 47
+    );
+
+    // 범례
+
+    series.forEach((item, i) => {
+
+        ctx.fillStyle = item.color;
+        ctx.font = "bold 14px Arial";
+
+        ctx.fillText(
+            "━ " + item.label,
+            85 + i * 280,
+            H - 12
+        );
+    });
+}
+
+// =====================================
+// 화면 갱신
+// =====================================
+
+function update() {
+
+    const s = settings();
+    const result = calculate(s.d, s);
+    const best = findOptimal(s);
+
+    $("depthText").textContent =
+        s.d.toFixed(1) + " m";
+
+    $("speedText").textContent =
+        s.v.toFixed(1) + " kn";
+
+    $("ratioText").textContent =
+        s.ratio.toFixed(2);
+
+    $("phaseText").textContent =
+        s.phase + "°";
+
+    $("diameterText").textContent =
+        s.D.toFixed(1) + " m";
+
+    $("cdText").textContent =
+        s.Cd0.toFixed(2);
+
+    $("alphaText").textContent =
+        s.alpha.toFixed(2);
+
+    $("refDepthText").textContent =
+        s.refDepth.toFixed(1) + " m";
+
+    $("cwText").textContent =
+        s.Cw0.toFixed(4);
+
+    $("froude").textContent =
+        result.Fn.toFixed(3);
+
+    $("waveR").textContent =
+        (result.Rw / 1000).toFixed(3) + " kN";
+
+    $("formR").textContent =
+        (result.Rform / 1000).toFixed(3) + " kN";
+
+    $("totalR").textContent =
+        (result.Rsum / 1000).toFixed(3) + " kN";
+
+    $("actualCd").textContent =
+        result.Cd.toFixed(4);
+
+    $("optimal").textContent =
+        best.depth.toFixed(2) + " m";
+
+    drawShip(s, result);
+    drawWaves(result);
+
+    // 조파저항 그래프
+
+    drawResistanceGraph("waveGraph", s, [
+        {
+            key: "Rw",
+            color: "#2563eb",
+            label: "조파저항"
+        }
+    ]);
+
+    // 형상저항 그래프
+
+    drawResistanceGraph("formGraph", s, [
+        {
+            key: "Rform",
+            color: "#ea580c",
+            label: "구상선수 형상저항"
+        }
+    ]);
+
+    // 종합 저항 그래프
+
+    drawResistanceGraph("totalGraph", s, [
+        {
+            key: "Rw",
+            color: "#2563eb",
+            label: "조파저항"
+        },
+        {
+            key: "Rform",
+            color: "#ea580c",
+            label: "형상저항"
+        },
+        {
+            key: "Rsum",
+            color: "#059669",
+            label: "합산 저항"
+        }
+    ]);
+}
+
+// =====================================
+// 애니메이션
+// =====================================
+
+function animate() {
+
+    if (!paused) {
+
+        time += 0.016;
+
+        const s = settings();
+        const result = calculate(s.d, s);
+
+        drawShip(s, result);
+        drawWaves(result);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+// =====================================
+// CSV 데이터 저장
+// =====================================
+
+function saveCSV() {
+
+    const s = settings();
+
+    let csv =
+        "Depth(m),Speed(kn),Froude,"
+        + "Diameter(m),Phase(deg),AmplitudeRatio,"
+        + "BaseCd,Alpha,ReferenceDepth(m),BaseCw,"
+        + "FormCoefficient,"
+        + "WaveResistance(N),FormResistance(N),"
+        + "CombinedResistance(N),"
+        + "RelativeWaveResistance(%)\n";
+
+    for (let i = 0; i <= 65; i++) {
+
+        const d = 1.5 + i * 0.1;
+        const r = calculate(d, s);
+
+        csv += [
+            d.toFixed(1),
+            s.v,
+            r.Fn.toFixed(4),
+            s.D,
+            s.phase,
+            s.ratio,
+            s.Cd0,
+            s.alpha,
+            s.refDepth,
+            s.Cw0,
+            r.Cd.toFixed(5),
+            r.Rw.toFixed(3),
+            r.Rform.toFixed(3),
+            r.Rsum.toFixed(3),
+            r.relativeWave.toFixed(3)
+        ].join(",") + "\n";
+    }
+
+    const blob = new Blob(
+        ["\uFEFF" + csv],
+        {type: "text/csv;charset=utf-8;"}
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "bulbous_bow_resistance.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+// =====================================
+// 초기화
+// =====================================
+
+function reset() {
+
+    $("depth").value = 3;
+    $("speed").value = 15;
+    $("ratio").value = 1.5;
+    $("phase").value = 180;
+    $("diameter").value = 2;
+    $("cd").value = 0.15;
+    $("alpha").value = 0.5;
+    $("refDepth").value = 4;
+    $("cw").value = 0.0015;
+
+    time = 0;
+    update();
+}
+
+document.querySelectorAll('input[type="range"]')
+    .forEach(input => {
+        input.addEventListener("input", update);
+    });
+
+update();
+animate();
+
+</script>
+</body>
+</html>
