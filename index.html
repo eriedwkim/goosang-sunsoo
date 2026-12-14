@@ -5,10 +5,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>구상선수 저항계수 분석 V7</title>
+<title>구상선수 저항계수 분석 V10</title>
 
 <style>
-
 * {
     box-sizing: border-box;
 }
@@ -35,11 +34,11 @@ body {
 }
 
 h1 {
-    font-size: 27px;
+    font-size: 28px;
 }
 
 h2 {
-    font-size: 19px;
+    font-size: 20px;
     margin-top: 0;
 }
 
@@ -72,7 +71,7 @@ h2 {
 
 .result strong {
     display: block;
-    font-size: 24px;
+    font-size: 23px;
     margin-top: 12px;
 }
 
@@ -123,7 +122,6 @@ button:hover {
 }
 
 @media(max-width:600px) {
-
     body {
         padding: 10px;
     }
@@ -135,9 +133,7 @@ button:hover {
     h1 {
         font-size: 22px;
     }
-
 }
-
 </style>
 </head>
 
@@ -148,9 +144,11 @@ button:hover {
 <h1>구상선수 깊이에 따른 선박 저항계수 분석</h1>
 
 <p class="subtitle">
-    Version 7.0 — Holtrop–Mennen Resistance Model
+    Version 10.0 — Resistance Coefficient Simulation
     <br>
     형상저항계수 · 조파저항계수 · 전저항계수
+    <br>
+    가설적 저항 변화 모형
 </p>
 
 <!-- 고정 선박 제원 -->
@@ -166,21 +164,18 @@ button:hover {
     <div class="spec">흘수: 9 m</div>
     <div class="spec">항해 속도: 15 kn</div>
     <div class="spec">해수 밀도: 1025 kg/m³</div>
+    <div class="spec">침수표면적: 4000 m²</div>
+    <div class="spec">구상선수 돌출 길이: 4.5 m</div>
     <div class="spec">구상선수 높이: 3.2 m</div>
     <div class="spec">구상선수 폭: 3.5 m</div>
-    <div class="spec">구상선수 기준 돌출 길이: 4.5 m</div>
-    <div class="spec">방형계수: 0.75</div>
-    <div class="spec">중앙횡단면계수: 0.98</div>
-    <div class="spec">수선면계수: 0.85</div>
-    <div class="spec" id="surfaceText"></div>
     <div class="spec" id="fnText"></div>
     <div class="spec" id="reText"></div>
+    <div class="spec" id="cfText"></div>
 
 </div>
-
 </div>
 
-<!-- 선박 및 구상선수 -->
+<!-- 선박 형상 -->
 
 <div class="panel">
 
@@ -191,7 +186,7 @@ button:hover {
 <defs>
 
     <linearGradient id="sea"
-        x1="0" y1="0" x2="0" y2="1">
+        x1="0%" y1="0%" x2="0%" y2="100%">
 
         <stop offset="0%" stop-color="#c4e8f6"/>
         <stop offset="100%" stop-color="#397da5"/>
@@ -199,7 +194,7 @@ button:hover {
     </linearGradient>
 
     <linearGradient id="hull"
-        x1="0" y1="0" x2="0" y2="1">
+        x1="0%" y1="0%" x2="0%" y2="100%">
 
         <stop offset="0%" stop-color="#bc5944"/>
         <stop offset="100%" stop-color="#702a22"/>
@@ -207,7 +202,7 @@ button:hover {
     </linearGradient>
 
     <linearGradient id="bulb"
-        x1="0" y1="0" x2="0" y2="1">
+        x1="0%" y1="0%" x2="0%" y2="100%">
 
         <stop offset="0%" stop-color="#e5a08a"/>
         <stop offset="40%" stop-color="#b9503e"/>
@@ -232,6 +227,8 @@ button:hover {
     </clipPath>
 
 </defs>
+
+<!-- 하늘 및 바다 -->
 
 <rect width="1000" height="130"
     fill="#e0f2fe"/>
@@ -299,6 +296,14 @@ button:hover {
         Z
     " fill="url(#bulb)"/>
 
+    <path d="
+        M5 -30
+        Q65 -48 110 -25
+    " fill="none"
+        stroke="#efb39e"
+        stroke-width="3"
+        opacity="0.7"/>
+
     <circle cx="60" cy="0" r="4"
         fill="white"/>
 
@@ -307,9 +312,7 @@ button:hover {
         text-anchor="middle"
         font-size="14"
         font-weight="bold">
-
         구상선수
-
     </text>
 
 </g>
@@ -346,24 +349,20 @@ button:hover {
 <text x="20" y="25"
     font-size="14"
     fill="#203047">
-
     선수부 확대 개념도
-
 </text>
 
 <text x="850" y="25"
     font-size="15"
     fill="#203047">
-
     진행 방향 →
-
 </text>
 
 </svg>
 
 <p class="note">
-    구상선수의 크기와 형상을 고정하고
-    중심 깊이만 변화시키는 개념도입니다.
+    선박 및 구상선수의 형상을 고정하고
+    수면에서 구상선수 중심까지의 깊이만 변화시킵니다.
 </p>
 
 </div>
@@ -374,14 +373,14 @@ button:hover {
 
 <h2>구상선수 중심 깊이 조절</h2>
 
-<div class="depth" id="depthText">4.0 m</div>
+<div class="depth" id="depthText">3.5 m</div>
 
 <input type="range"
     id="depthSlider"
     min="2"
     max="7"
     step="0.1"
-    value="4">
+    value="3.5">
 
 <div class="range-labels">
 
@@ -402,93 +401,65 @@ button:hover {
 
 <div class="panel">
 
-<h2>실시간 저항계수 및 저항 분석</h2>
+<h2>실시간 저항계수 분석</h2>
 
 <div class="results">
 
     <div class="result">
-
         형상저항계수 Cvp
-
         <strong id="cvp"
             style="color:#ea580c"></strong>
-
     </div>
 
     <div class="result">
-
         조파저항계수 Cw
-
         <strong id="cw"
             style="color:#2563eb"></strong>
-
     </div>
 
     <div class="result">
-
         마찰저항계수 Cf
-
         <strong id="cf"
             style="color:#64748b"></strong>
-
     </div>
 
     <div class="result">
-
         전저항계수 Ct
-
         <strong id="ct"
             style="color:#059669"></strong>
-
     </div>
 
     <div class="result">
-
         형상저항
-
         <strong id="rvp"></strong>
-
     </div>
 
     <div class="result">
-
         조파저항
-
         <strong id="rw"></strong>
-
     </div>
 
     <div class="result">
-
-        구상선수 추가 압력저항
-
-        <strong id="rb"></strong>
-
+        마찰저항
+        <strong id="rf"></strong>
     </div>
 
     <div class="result">
-
         전저항
-
         <strong id="rt"></strong>
-
     </div>
 
     <div class="result">
-
         모형상 최소 저항 깊이
-
-        <strong id="optimal"></strong>
-
+        <strong id="optimal"
+            style="color:#059669"></strong>
     </div>
 
 </div>
 
-<p class="note" id="rangeWarning"></p>
-
 </div>
 
-<!-- 형상저항계수 그래프 -->
+<!-- 그래프 1 -->
 
 <div class="panel">
 
@@ -498,16 +469,9 @@ button:hover {
     viewBox="0 0 1000 350">
 </svg>
 
-<p class="note">
-    Holtrop–Mennen 형상계수와
-    ITTC-1957 마찰저항계수를 이용하여 계산합니다.
-    선체의 주요 형상 제원을 고정하므로
-    이 모형에서는 일정한 값을 나타냅니다.
-</p>
-
 </div>
 
-<!-- 조파저항계수 그래프 -->
+<!-- 그래프 2 -->
 
 <div class="panel">
 
@@ -517,15 +481,9 @@ button:hover {
     viewBox="0 0 1000 350">
 </svg>
 
-<p class="note">
-    구상선수의 중심 깊이에 따른
-    Holtrop–Mennen 조파저항 보정계수의
-    변화를 반영합니다.
-</p>
-
 </div>
 
-<!-- 전저항계수 그래프 -->
+<!-- 그래프 3 -->
 
 <div class="panel">
 
@@ -534,53 +492,6 @@ button:hover {
 <svg id="totalGraph"
     viewBox="0 0 1000 350">
 </svg>
-
-<p class="note">
-    마찰저항, 형상저항, 조파저항,
-    구상선수 추가 압력저항 및
-    모형-실선 상관저항을 합산합니다.
-</p>
-
-</div>
-
-<!-- 참고 자료 및 한계 -->
-
-<div class="panel note">
-
-<h2>참고 자료 및 모형의 한계</h2>
-
-<p>
-    Holtrop, J. and Mennen, G.G.J. (1982).
-    An Approximate Power Prediction Method.
-</p>
-
-<p>
-    ITTC-1957 Model-Ship Correlation Line.
-</p>
-
-<p>
-    본 프로그램은 가상의 선박 제원에
-    경험적 저항 추정식을 적용한 모형이다.
-    실제 CFD 또는 수조 실험 결과가 아니다.
-</p>
-
-<p>
-    형상저항계수의 깊이별 변화를 직접 예측하지
-    못하며, 구상선수와 선체 사이의 유동 박리 및
-    압력 분포 변화도 직접 해석하지 않는다.
-</p>
-
-<p>
-    구상선수 중심 높이가 흘수의 60%를 초과하는
-    조건은 경험식의 외삽 영역으로 표시한다.
-    해당 영역의 결과는 신뢰도가 제한된다.
-</p>
-
-<p>
-    부가물 저항과 트랜섬 선미 저항은 생략하였다.
-    계산된 최소 저항 깊이는 실제 선박의
-    최적 설계값을 의미하지 않는다.
-</p>
 
 </div>
 
@@ -603,47 +514,20 @@ const nu = 1.19e-6;
 const L = 150;
 const B = 25;
 const T = 9;
-const TF = T;
 
 const speed = 15;
 const V = speed * 0.514444;
 
+const S = 4000;
+
+const bulbLength = 4.5;
 const bulbHeight = 3.2;
 const bulbWidth = 3.5;
 
-const CB = 0.75;
-const CM = 0.98;
-const CWP = 0.85;
+// 구상선수 정면 투영면적
 
-const CP = CB / CM;
-
-// 부심 위치 및 선미 형상 가정
-
-const lcb = 0;
-const Cstern = 0;
-
-// 배수용적
-
-const volume = L * B * T * CB;
-
-// 구상선수 횡단면적
-// 선수수선 위치에서 타원형 단면을 가정
-
-const ABT =
+const A =
     Math.PI * bulbHeight * bulbWidth / 4;
-
-// Holtrop 침수표면적 추정식
-
-const S =
-    L * (2 * T + B) * Math.sqrt(CM) *
-    (
-        0.453
-        + 0.4425 * CB
-        - 0.2862 * CM
-        - 0.003467 * B / T
-        + 0.3696 * CWP
-    )
-    + 2.38 * ABT / CB;
 
 // 프루드수
 
@@ -658,301 +542,128 @@ const Re = V * L / nu;
 const Cf =
     0.075 / Math.pow(Math.log10(Re) - 2, 2);
 
-// 동압 및 기준 저항
+// 동압
 
 const q = 0.5 * rho * V * V;
+
+// 기준 저항
 
 const reference = q * S;
 
 // ========================================
-// 2. Holtrop–Mennen 형상계수
+// 2. 형상저항 및 조파저항 모형 상수
 // ========================================
 
-const LR =
-    L * (
-        1 - CP
-        + 0.06 * CP * lcb / (4 * CP - 1)
-    );
+// 기준 선체 형상계수
 
-const TL = T / L;
+const Kf = 0.20;
 
-let c12;
+// 구상선수 형상저항 가정값
 
-if (TL > 0.05) {
+const CdInfinity = 0.12;
+const deltaCd = 0.18;
+const beta = 1.2;
 
-    c12 = Math.pow(TL, 0.222844);
+// 조파저항 가정값
 
-} else if (TL > 0.02) {
+const Cw0 = 0.0015;
+const Cres = 0.0002;
+const A0 = 1.5;
 
-    c12 =
-        48.20 * Math.pow(TL - 0.02, 2.078)
-        + 0.479948;
+// 파수
 
-} else {
+const k = g / (V * V);
 
-    c12 = 0.479948;
-
-}
-
-const c13 = 1 + 0.003 * Cstern;
-
-const onePlusK =
-    c13 * (
-        0.93
-        + c12
-        * Math.pow(B / LR, 0.92497)
-        * Math.pow(0.95 - CP, -0.521448)
-        * Math.pow(
-            1 - CP + 0.0225 * lcb,
-            0.6906
-        )
-    );
-
-const K = onePlusK - 1;
-
-// 선체 점성 압력저항계수
-
-const Cvp = K * Cf;
+const minDepth = 2;
+const maxDepth = 7;
 
 // ========================================
-// 3. Holtrop–Mennen 조파저항 상수
-// ========================================
-
-const iE =
-    1 + 89 * Math.exp(
-        -Math.pow(L / B, 0.80856)
-        * Math.pow(1 - CWP, 0.30484)
-        * Math.pow(
-            1 - CP - 0.0225 * lcb,
-            0.6367
-        )
-        * Math.pow(LR / B, 0.34574)
-        * Math.pow(
-            100 * volume / Math.pow(L, 3),
-            0.16302
-        )
-    );
-
-const BL = B / L;
-
-let c7;
-
-if (BL < 0.11) {
-
-    c7 = 0.229577 * Math.pow(BL, 1 / 3);
-
-} else if (BL <= 0.25) {
-
-    c7 = BL;
-
-} else {
-
-    c7 = 0.5 - 0.0625 * L / B;
-
-}
-
-const c1 =
-    2223105
-    * Math.pow(c7, 3.78613)
-    * Math.pow(T / B, 1.07961)
-    * Math.pow(90 - iE, -1.37565);
-
-// 트랜섬 선미 영향 생략
-
-const c5 = 1;
-
-const c16 =
-    CP < 0.8
-    ? 8.07981 * CP
-        - 13.8673 * CP * CP
-        + 6.984388 * Math.pow(CP, 3)
-    : 1.73014 - 0.7067 * CP;
-
-const m1 =
-    0.0140407 * L / T
-    - 1.75254 * Math.cbrt(volume) / L
-    - 4.79323 * B / L
-    - c16;
-
-const volumeRatio =
-    Math.pow(L, 3) / volume;
-
-let c15;
-
-if (volumeRatio < 512) {
-
-    c15 = -1.69385;
-
-} else if (volumeRatio > 1727) {
-
-    c15 = 0;
-
-} else {
-
-    c15 =
-        -1.69385
-        + (L / Math.cbrt(volume) - 8)
-        / 2.36;
-
-}
-
-const m2 =
-    c15 * CP * CP
-    * Math.exp(-0.1 / (Fn * Fn));
-
-const lambda =
-    L / B < 12
-    ? 1.446 * CP - 0.03 * L / B
-    : 1.446 * CP - 0.36;
-
-// ========================================
-// 4. 깊이별 저항계수 계산
+// 3. 깊이에 따른 저항계수 계산
 // ========================================
 
 function calculate(d) {
 
-    // 용골 기준 구상선수 중심 높이
+    // 구상선수 형상저항계수
 
-    const hB = TF - d;
+    const Cd =
+        CdInfinity
+        + deltaCd
+        * Math.exp(-beta * d / bulbHeight);
 
-    // 구상선수 조파저항 보정계수
+    // 선체 기준 형상저항계수
 
-    const c3 =
-        0.56 * Math.pow(ABT, 1.5)
-        / (
-            B * T
-            * (
-                0.31 * Math.sqrt(ABT)
-                + TF - hB
-            )
+    const Cvp =
+        Kf * Cf + Cd * A / S;
+
+    // 조파저항계수
+
+    const Cw =
+        Cres
+        + Cw0 * Math.pow(
+            1 - A0 * Math.exp(-k * d),
+            2
         );
-
-    const c2 =
-        Math.exp(-1.89 * Math.sqrt(c3));
-
-    // Holtrop–Mennen 조파저항
-
-    const Rw =
-        c1 * c2 * c5
-        * volume * rho * g
-        * Math.exp(
-            m1 * Math.pow(Fn, -0.9)
-            + m2 * Math.cos(
-                lambda / (Fn * Fn)
-            )
-        );
-
-    const Cw = Rw / reference;
-
-    // 구상선수 추가 압력저항
-    // PB의 역제곱 형태로 계산하여
-    // 분모가 0인 경우에도 계산 가능
-
-    const inversePB =
-        (TF - 1.5 * hB)
-        / (0.56 * Math.sqrt(ABT));
-
-    const Fni =
-        V / Math.sqrt(
-            g * (
-                TF - hB
-                - 0.25 * Math.sqrt(ABT)
-            )
-            + 0.15 * V * V
-        );
-
-    const Rb =
-        0.11
-        * Math.exp(
-            -3 * inversePB * inversePB
-        )
-        * Math.pow(Fni, 3)
-        * Math.pow(ABT, 1.5)
-        * rho * g
-        / (1 + Fni * Fni);
-
-    const Cb = Rb / reference;
-
-    // 모형-실선 상관저항
-
-    const c4 = Math.min(TF / L, 0.04);
-
-    const Ca =
-        0.006 * Math.pow(L + 100, -0.16)
-        - 0.00205
-        + 0.003 * Math.sqrt(L / 7.5)
-        * Math.pow(CB, 4)
-        * c2 * (0.04 - c4);
-
-    // 각 저항 성분
-
-    const Rf = reference * Cf;
-    const Rvp = reference * Cvp;
-    const Ra = reference * Ca;
 
     // 전저항계수
 
-    const Ct =
-        Cf + Cvp + Cw + Cb + Ca;
+    const Ct = Cf + Cvp + Cw;
+
+    // 마찰저항
+
+    const Rf = reference * Cf;
+
+    // 형상저항
+
+    const Rvp = reference * Cvp;
+
+    // 조파저항
+
+    const Rw = reference * Cw;
+
+    // 전저항
 
     const Rt = reference * Ct;
-
-    // 중심 높이 제한에 따른 외삽 표시
-
-    const extrapolated = hB > 0.6 * TF;
 
     return {
 
         d,
-        hB,
-        c2,
+        Cd,
         Cf,
         Cvp,
         Cw,
-        Cb,
-        Ca,
         Ct,
         Rf,
         Rvp,
         Rw,
-        Rb,
-        Ra,
-        Rt,
-        extrapolated
+        Rt
 
     };
-
 }
 
 // ========================================
-// 5. 그래프 데이터 생성
+// 4. 그래프 데이터 생성
 // ========================================
-
-const minDepth = 2;
-const maxDepth = 7;
 
 const data = [];
 
 for (let i = 0; i <= 500; i++) {
 
-    data.push(
-        calculate(minDepth + i / 100)
-    );
+    const d = minDepth + i / 100;
+
+    data.push(calculate(d));
 
 }
 
-// 외삽 영역은 최적 깊이 탐색에서 제외
+// 전저항 최소 깊이 계산
 
-const validData = data.filter(
-    row => !row.extrapolated
-);
+const best = data.reduce(
 
-const best = validData.reduce(
     (a, b) => a.Ct < b.Ct ? a : b
+
 );
 
 // ========================================
-// 6. 선박 깊이 눈금
+// 5. 선박 깊이 눈금 생성
 // ========================================
 
 function makeDepthGrid() {
@@ -965,8 +676,10 @@ function makeDepthGrid() {
 
         html += `
             <line
-                x1="0" y1="${y}"
-                x2="1000" y2="${y}"
+                x1="0"
+                y1="${y}"
+                x2="1000"
+                y2="${y}"
                 stroke="white"
                 stroke-opacity="0.35"
             />
@@ -988,7 +701,7 @@ function makeDepthGrid() {
 }
 
 // ========================================
-// 7. 구상선수 위치 변경
+// 6. 구상선수 위치 변경
 // ========================================
 
 function updateShip(d) {
@@ -996,73 +709,94 @@ function updateShip(d) {
     const y = 130 + d * 30;
 
     $("bulbGroup").setAttribute(
+
         "transform",
+
         `translate(750 ${y})`
+
     );
 
     $("depthLine").setAttribute("y2", y);
 
     $("guideLine").setAttribute("y1", y);
+
     $("guideLine").setAttribute("y2", y);
 
     $("depthLabel").setAttribute(
+
         "y",
+
         (130 + y) / 2
+
     );
 
     $("depthLabel").textContent =
+
         d.toFixed(1) + " m";
 
 }
 
 // ========================================
-// 8. SVG 그래프 생성
+// 7. SVG 그래프 생성
 // ========================================
 
 function drawGraph(
-    id, depth, key, color, label
+
+    id,
+    depth,
+    key,
+    color,
+    label,
+    showMinimum
+
 ) {
 
     const svg = $(id);
 
-    const W = 1000;
-    const H = 350;
-
-    const left = 110;
+    const left = 115;
     const right = 960;
     const top = 35;
     const bottom = 270;
 
     const values = data.map(
+
         row => row[key]
+
     );
 
     const low = Math.min(...values);
+
     const high = Math.max(...values);
 
-    // 일정한 계수도 정상적으로 그리기
-
     const range = Math.max(
+
         high - low,
-        high * 0.1,
+
+        high * 0.03,
+
         0.000001
+
     );
 
     const ymin = Math.max(
+
         0,
-        low - range * 0.2
+
+        low - range * 0.15
+
     );
 
-    const ymax =
-        high + range * 0.2;
+    const ymax = high + range * 0.15;
 
     const X = d =>
+
         left
         + (d - minDepth)
         / (maxDepth - minDepth)
         * (right - left);
 
     const Y = value =>
+
         bottom
         - (value - ymin)
         / (ymax - ymin)
@@ -1082,36 +816,12 @@ function drawGraph(
         />
     `;
 
-    // 경험식 외삽 영역 표시
-
-    const limitDepth = TF * 0.4;
-
-    html += `
-        <rect
-            x="${left}"
-            y="${top}"
-            width="${X(limitDepth)-left}"
-            height="${bottom-top}"
-            fill="#e2e8f0"
-            opacity="0.65"
-        />
-
-        <text
-            x="${(left+X(limitDepth))/2}"
-            y="${top+18}"
-            text-anchor="middle"
-            font-size="12"
-            fill="#64748b"
-        >
-            외삽 영역
-        </text>
-    `;
-
     // Y축 격자 및 눈금
 
     for (let i = 0; i <= 5; i++) {
 
         const value =
+
             ymin + (ymax-ymin) * i / 5;
 
         const y = Y(value);
@@ -1122,7 +832,7 @@ function drawGraph(
                 y1="${y}"
                 x2="${right}"
                 y2="${y}"
-                stroke="#dbe3ed"
+                stroke="#e2e8f0"
             />
 
             <text
@@ -1179,60 +889,40 @@ function drawGraph(
         />
     `;
 
-    // 유효 영역과 외삽 영역을 분리
+    // 그래프 곡선 생성
 
-    const outside = data.filter(
-        row => row.d <= limitDepth
-    );
+    const path = data.map((row, i) => {
 
-    const inside = data.filter(
-        row => row.d >= limitDepth
-    );
+        return (i === 0 ? "M" : "L")
 
-    function pathFor(rows) {
-
-        return rows.map((row, i) =>
-
-            (i === 0 ? "M" : "L")
             + X(row.d).toFixed(2)
+
             + " "
-            + Y(row[key]).toFixed(2)
 
-        ).join(" ");
+            + Y(row[key]).toFixed(2);
 
-    }
-
-    // 외삽 영역 점선
+    }).join(" ");
 
     html += `
         <path
-            d="${pathFor(outside)}"
-            fill="none"
-            stroke="${color}"
-            stroke-width="3"
-            stroke-dasharray="7 5"
-            opacity="0.7"
-        />
-    `;
-
-    // 유효 영역 실선
-
-    html += `
-        <path
-            d="${pathFor(inside)}"
+            d="${path}"
             fill="none"
             stroke="${color}"
             stroke-width="3.5"
             stroke-linejoin="round"
+            stroke-linecap="round"
         />
     `;
 
-    // 현재 깊이 표시
+    // 현재 깊이의 저항계수
 
     const current = calculate(depth);
 
     const cx = X(depth);
+
     const cy = Y(current[key]);
+
+    // 현재 깊이 표시선
 
     html += `
         <line
@@ -1242,7 +932,7 @@ function drawGraph(
             y2="${bottom}"
             stroke="#64748b"
             stroke-width="1.5"
-            stroke-dasharray="5 5"
+            stroke-dasharray="6 5"
         />
 
         <circle
@@ -1255,8 +945,9 @@ function drawGraph(
         />
 
         <text
-            x="${Math.min(cx+12, 850)}"
-            y="${Math.max(cy-14, 22)}"
+            x="${cx > 810 ? cx-12 : cx+12}"
+            y="${Math.max(cy-14, 25)}"
+            text-anchor="${cx > 810 ? "end" : "start"}"
             fill="${color}"
             font-size="14"
             font-weight="bold"
@@ -1265,36 +956,45 @@ function drawGraph(
         </text>
     `;
 
-    // 전저항 최소점
+    // 최소 저항계수 표시
 
-    if (key === "Ct") {
+    if (showMinimum) {
 
-        const bx = X(best.d);
-        const by = Y(best.Ct);
+        const minimum = data.reduce(
+
+            (a, b) => a[key] < b[key] ? a : b
+
+        );
+
+        const mx = X(minimum.d);
+
+        const my = Y(minimum[key]);
 
         html += `
             <circle
-                cx="${bx}"
-                cy="${by}"
-                r="6"
+                cx="${mx}"
+                cy="${my}"
+                r="5"
                 fill="#059669"
                 stroke="white"
                 stroke-width="2"
             />
 
             <text
-                x="${Math.min(bx+12, 810)}"
-                y="${by+24}"
+                x="${mx > 810 ? mx-12 : mx+12}"
+                y="${Math.min(my+24, bottom+16)}"
+                text-anchor="${mx > 810 ? "end" : "start"}"
                 font-size="13"
                 fill="#059669"
+                font-weight="bold"
             >
-                최소: ${best.d.toFixed(2)} m
+                최소: ${minimum.d.toFixed(2)} m
             </text>
         `;
 
     }
 
-    // 축 제목
+    // Y축 제목
 
     html += `
         <text
@@ -1306,7 +1006,11 @@ function drawGraph(
         >
             ${label} (무차원)
         </text>
+    `;
 
+    // X축 제목
+
+    html += `
         <text
             x="${(left+right)/2}"
             y="320"
@@ -1324,116 +1028,152 @@ function drawGraph(
 }
 
 // ========================================
-// 9. 실시간 결과 갱신
+// 8. 실시간 결과 및 그래프 갱신
 // ========================================
 
 function update() {
 
     const d = Number(
+
         $("depthSlider").value
+
     );
 
     const r = calculate(d);
 
     $("depthText").textContent =
+
         d.toFixed(1) + " m";
 
-    $("surfaceText").textContent =
-        "추정 침수표면적: "
-        + S.toFixed(1) + " m²";
-
     $("fnText").textContent =
+
         "프루드수: " + Fn.toFixed(4);
 
     $("reText").textContent =
-        "레이놀즈수: "
-        + Re.toExponential(3);
+
+        "레이놀즈수: " + Re.toExponential(3);
+
+    $("cfText").textContent =
+
+        "마찰저항계수: " + Cf.toFixed(7);
+
+    // 저항계수 출력
 
     $("cvp").textContent =
+
         r.Cvp.toFixed(7);
 
     $("cw").textContent =
+
         r.Cw.toFixed(7);
 
     $("cf").textContent =
+
         r.Cf.toFixed(7);
 
     $("ct").textContent =
+
         r.Ct.toFixed(7);
 
+    // 저항 출력
+
     $("rvp").textContent =
-        (r.Rvp / 1000).toFixed(2)
-        + " kN";
+
+        (r.Rvp / 1000).toFixed(2) + " kN";
 
     $("rw").textContent =
-        (r.Rw / 1000).toFixed(2)
-        + " kN";
 
-    $("rb").textContent =
-        (r.Rb / 1000).toFixed(2)
-        + " kN";
+        (r.Rw / 1000).toFixed(2) + " kN";
+
+    $("rf").textContent =
+
+        (r.Rf / 1000).toFixed(2) + " kN";
 
     $("rt").textContent =
-        (r.Rt / 1000).toFixed(2)
-        + " kN";
+
+        (r.Rt / 1000).toFixed(2) + " kN";
 
     $("optimal").textContent =
+
         best.d.toFixed(2) + " m";
 
-    $("rangeWarning").textContent =
-        r.extrapolated
-        ? "현재 깊이는 경험식의 외삽 영역입니다."
-        : "최소 저항 깊이는 외삽 영역을 제외하여 계산합니다.";
+    // 구상선수 위치 변경
 
     updateShip(d);
 
+    // 형상저항계수 그래프
+
     drawGraph(
+
         "formGraph",
         d,
         "Cvp",
         "#ea580c",
-        "형상저항계수 Cvp"
+        "형상저항계수 Cvp",
+        false
+
     );
 
+    // 조파저항계수 그래프
+
     drawGraph(
+
         "waveGraph",
         d,
         "Cw",
         "#2563eb",
-        "조파저항계수 Cw"
+        "조파저항계수 Cw",
+        true
+
     );
 
+    // 전저항계수 그래프
+
     drawGraph(
+
         "totalGraph",
         d,
         "Ct",
         "#059669",
-        "전저항계수 Ct"
+        "전저항계수 Ct",
+        true
+
     );
 
 }
 
 // ========================================
-// 10. 초기 실행
+// 9. 이벤트 연결
 // ========================================
 
 $("depthSlider").addEventListener(
+
     "input",
+
     update
+
 );
 
 $("resetButton").addEventListener(
+
     "click",
+
     function() {
 
-        $("depthSlider").value = 4;
+        $("depthSlider").value = 3.5;
 
         update();
 
     }
+
 );
 
+// ========================================
+// 10. 초기 실행
+// ========================================
+
 makeDepthGrid();
+
 update();
 
 </script>
